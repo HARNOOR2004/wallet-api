@@ -80,7 +80,7 @@ def test_parallel_transfers_preserve_total_balance(client):
     source_id = create_account(client)
     destination_ids = [create_account(client) for _ in range(4)]
     client.post(
-        f"/accounts/{source_id}/deposits", json={"amount_paise": 10_000}
+        f"/accounts/{source_id}/deposits", json={"amount_paise": 1_000}
     )
     initial_total = sum(
         client.get(f"/accounts/{account_id}").json()["balance_paise"]
@@ -100,10 +100,12 @@ def test_parallel_transfers_preserve_total_balance(client):
     with ThreadPoolExecutor(max_workers=12) as executor:
         responses = list(executor.map(send_transfer, range(40)))
 
-    assert all(response.status_code == 200 for response in responses)
+    assert sum(response.status_code == 200 for response in responses) == 10
+    assert sum(response.status_code == 409 for response in responses) == 30
     balances = [
         client.get(f"/accounts/{account_id}").json()["balance_paise"]
         for account_id in [source_id, *destination_ids]
     ]
     assert sum(balances) == initial_total
     assert all(balance >= 0 for balance in balances)
+    assert balances[0] == 0
